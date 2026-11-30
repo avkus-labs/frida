@@ -131,7 +131,27 @@ function loadBilling() {
     log("billing_loaded", { via: "app-classloader" });
     return true;
   }
-  log("boot_err", { m: "BillingClient not found in app classloader" });
+
+  // Fallback: загружаем module_521.apk (если BillingClient обфусцирован R8/ProGuard)
+  var DEX_PATHS = ["/data/local/tmp/module_521.apk"];
+  try {
+    var DexClassLoader = Java.use("dalvik.system.DexClassLoader");
+    var cache = ctxRef.getCodeCacheDir().getAbsolutePath();
+    var File = Java.use("java.io.File");
+    for (var i = 0; i < DEX_PATHS.length; i++) {
+      if (!File.$new(DEX_PATHS[i]).exists()) continue;
+      dexLoader = DexClassLoader.$new(DEX_PATHS[i], cache, null, ctxRef.getClassLoader().getParent());
+      L(dexLoader);
+      Java.use("com.android.billingclient.api.BillingClient");
+      log("billing_loaded", { via: DEX_PATHS[i] });
+      return true;
+    }
+  } catch (e) {
+    dexLoader = null;
+    L(null);
+  }
+
+  log("boot_err", { m: "BillingClient not found (push module_521.apk to /data/local/tmp/)" });
   return false;
 }
 

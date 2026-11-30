@@ -113,7 +113,27 @@ function loadBilling() {
     log("dex", { path: "app-classloader" });
     return true;
   }
-  log("boot_err", { m: "BillingClient not found in any classloader" });
+
+  // Fallback: загружаем module_521.apk (если BillingClient обфусцирован R8/ProGuard)
+  var DEX_PATHS = ["/data/local/tmp/module_521.apk"];
+  try {
+    var DexClassLoader = Java.use("dalvik.system.DexClassLoader");
+    var cache = ctxRef.getCodeCacheDir().getAbsolutePath();
+    var File = Java.use("java.io.File");
+    for (var i = 0; i < DEX_PATHS.length; i++) {
+      if (!File.$new(DEX_PATHS[i]).exists()) continue;
+      appLoader = DexClassLoader.$new(DEX_PATHS[i], cache, null, ctxRef.getClassLoader().getParent());
+      L(appLoader);
+      Java.use("com.android.billingclient.api.BillingClient");
+      log("dex", { path: DEX_PATHS[i] });
+      return true;
+    }
+  } catch (e) {
+    appLoader = null;
+    L(null);
+  }
+
+  log("boot_err", { m: "BillingClient not found (push module_521.apk to /data/local/tmp/)" });
   return false;
 }
 
@@ -141,7 +161,43 @@ function hookAppQueries() {
         } catch (e) {}
         return this.putString(k, v);
       };
+    Bundle.putStringArrayList.overload("java.lang.String", "java.util.ArrayList")
+      .implementation = function (k, v) {
+        try {
+          var key = String(k);
+          if (key === "ITEM_ID_LIST" || key === "SKU_OFFER_ID_TOKEN_LIST" || PRODUCT_KEYS.indexOf(key) !== -1) {
+            log("app_bundle_list", { key: key, val: clip(v ? v.toString() : "null") });
+          }
+        } catch (e) {}
+        return this.putStringArrayList(k, v);
+      };
   } catch (e) { log("hook_bundle_err", { m: clip(e) }); }
+
+  // Перехват IInAppBillingService$Stub$Proxy (если не обфусцирован)
+  try {
+    var Proxy = Java.use("com.android.vending.billing.IInAppBillingService$Stub$Proxy");
+    var methods = Proxy.class.getDeclaredMethods();
+    for (var i = 0; i < methods.length; i++) {
+      (function (mName) {
+        if (!Proxy[mName] || !Proxy[mName].overloads) return;
+        Proxy[mName].overloads.forEach(function (ov) {
+          ov.implementation = function () {
+            try {
+              var args = [];
+              for (var j = 0; j < arguments.length; j++) {
+                args.push(clip(arguments[j]));
+              }
+              log("aidl_" + mName, { args: args.join(" | ") });
+            } catch (e) {}
+            return ov.apply(this, arguments);
+          };
+        });
+      })(methods[i].getName());
+    }
+    log("aidl_hook", { status: "ok" });
+  } catch (e) {
+    log("aidl_hook", { status: "obfuscated_or_missing" });
+  }
 }
 
 // ─── 4. Вывод найденных офферов ────────────────────────────────────────────
