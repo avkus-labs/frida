@@ -348,9 +348,23 @@ function run(target) {
   queryOfferThen(spec);
 }
 
-function boot() {
+function boot(attempt) {
   if (booted && clientRef) {
     log("ready", { plans: keys().length, reused: true });
+    return;
+  }
+  var tries = attempt || 0;
+  L(null);
+  var app = null;
+  try {
+    app = Java.use("android.app.ActivityThread").currentApplication();
+  } catch (e) {}
+  if (!app) {
+    if (tries >= 30) {
+      log("ctx_err", { m: "currentApplication() timeout" });
+      return;
+    }
+    setTimeout(function() { onJava(function() { boot(tries + 1); }); }, 500);
     return;
   }
   bypassPairip();
