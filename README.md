@@ -61,15 +61,40 @@ var STACK = true;  // Продление существующей подписк
 
 По умолчанию выбрана новая подписка. Для продления используется клавиша `s` в меню или параметр `--renew` в командной строке. В текущем аккаунте должна быть действующая подписка, для которой доступно продление.
 
-## Хочешь только посмотреть, что Play предлагает? Есть probe-one.js
+## Хочешь только посмотреть, что Play предлагает? Есть `probe-one.js`
 
 Не хочешь ничего покупать, а просто узнать живые офферы? Для этого есть отдельный скрипт `probe-one.js` — он только ловит лог, ничего не оформляет.
 
-```bash
-frida -U -p <pid Google One> -l probe-one.js --no-pause
+```powershell
+# Запуск с нуля (перехватит и CANDIDATES, и стартовые запросы Google One)
+adb -s 127.0.0.1:15555 shell am force-stop com.google.android.apps.subscriptions.red
+frida -U -f com.google.android.apps.subscriptions.red -l probe-one.js
+
+# Либо прицепиться к уже открытому Google One
+frida -U -N com.google.android.apps.subscriptions.red -l probe-one.js
 ```
 
-Нажми Upgrade в Google One и смотри строки `[probe] offer product=... offerId=...`. Токены в лог не пишутся.
+*(Флаг `--no-pause` в Frida 17 удалён и больше не нужен.)*
+
+Скрипт выводит:
+- `[probe] offer product=... offerId=...` — результат опроса `CANDIDATES`;
+- `[probe] app_bundle_list ...` и `[probe] details_offer ...` — перехват реальных `ITEM_ID_LIST` и `DETAILS_LIST` от Google Play при работе приложения (включая нажатие **Upgrade**).
+
+### Прямой запуск покупки через Frida CLI (`frida.js`)
+
+Если `frida-server` и `module_521.apk` уже на устройстве, можно открыть экран оформления напрямую из консоли Frida:
+
+```powershell
+# Запустите Google One на эмуляторе и прицепитесь:
+frida -U -N com.google.android.apps.subscriptions.red -l frida.js
+```
+
+После появления `ready` в консоли Frida:
+
+```javascript
+rpc.exports.buy("pro_12m")     // новая подписка (например, Pro 5 ТБ на 12 мес)
+rpc.exports.stack("pro_12m")   // продление / наложение на действующую
+```
 
 А если прогнать весь список разом — есть `scan-offers.sh`. Он берёт все 109 офферов из `offers.txt`, по одному подставляет их в `probe-single.js` и спрашивает у Play только через `queryProductDetailsAsync`, с задержкой 5 секунд между офферами и прогрессом в терминале (`[12/109] ... -> live/missing/error`). Экран оформления не открывается и ничего не покупается — это анализ, а не оформление. Итог — в `scan-results-<дата>.log`.
 

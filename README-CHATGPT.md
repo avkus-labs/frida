@@ -33,40 +33,43 @@ pip install frida-tools
 
 ## Быстрый старт
 
-### 1. Запуск через Python-лаунчер (рекомендуется)
+### 1. Подготовка устройства (ADB + root + frida-server)
 
-```bash
-# Интерактивное меню
-python chatgpt_main.py
+Если на эмуляторе нет `su` (например, BlissOS / userdebug-сборка), переключите `adbd` в root:
 
-# Или сразу конкретный тариф
-python chatgpt_main.py --plan plus_1m
-
-# Явный serial эмулятора
-python chatgpt_main.py --plan plus_1m --serial emulator-5554
+```powershell
+adb -s 127.0.0.1:15555 root
+adb -s 127.0.0.1:15555 push module_521.apk /data/local/tmp/module_521.apk
 ```
 
-Лаунчер сам:
-- находит ADB и устройство
-- проверяет root и аккаунт Google
-- скачивает/обновляет frida-server на устройство
-- запускает ChatGPT и загружает `chatgpt.js`
-- открывает экран оформления подписки
+Также можно запустить `python chatgpt_main.py` — он автоматически проверит ADB, root, скопирует и запустит `frida-server` нужной версии.
 
-**Последний шаг — подтверждение оплаты — за пользователем.**
+> [!NOTE]
+> На **Frida 17.x** запуск скрипта из Python (`chatgpt_main.py`) может падать с `ReferenceError: 'Java' is not defined`, так как в Frida 17 объект `Java` убран из встроенного runtime `create_script()`. После запуска `frida-server` используйте прямой запуск через **Frida CLI** (`frida -U ...`), который подгружает `frida-java-bridge` автоматически.
 
-### 2. Прямой запуск через Frida CLI
+### 2. Прямой запуск через Frida CLI (основной способ)
 
-```bash
-# Запустить ChatGPT и прицепиться
-frida -U -f com.openai.chatgpt -l chatgpt.js --no-pause
+```powershell
+# Перезапустить приложение и запустить под Frida
+adb -s 127.0.0.1:15555 shell am force-stop com.openai.chatgpt
+frida -U -f com.openai.chatgpt -l chatgpt.js
 
-# Или к уже запущенному
-frida -U -n ChatGPT -l chatgpt.js
+# Или прицепиться к уже открытому ChatGPT
+frida -U -N com.openai.chatgpt -l chatgpt.js
 
-# Затем в консоли Frida:
+# После появления [gpt] ready в консоли Frida:
 rpc.exports.buy("plus_1m")
 ```
+
+*(Флаг `--no-pause` в Frida 17 удалён — указывать его не нужно.)*
+
+Если `frida -U -f ...` падает по таймауту на эмуляторе, отключите USAP и запустите повторно:
+
+```powershell
+adb -s 127.0.0.1:15555 shell setprop persist.device_config.runtime_native.usap_pool_enabled false
+```
+
+**Последний шаг — подтверждение оплаты в окне Google Play — за пользователем.**
 
 ---
 
@@ -80,7 +83,7 @@ rpc.exports.buy("plus_1m")
 | `plus_6m` | oai.chatgpt.plus | 2wqkodfx51z2x | Plus 6 месяцев бесплатно *(кандидат)* |
 | `plus_12m` | oai.chatgpt.plus | 2ispxs5mtgz35 | Plus 12 месяцев бесплатно *(кандидат)* |
 | `plus_3day` | oai.chatgpt.plus | 3-day-free-trial | Plus 3 дня бесплатно *(кандидат)* |
-| `go_base` | oai.chatgpt.go | *(base plan)* | Go \$10/мес без триала |
+| `go_base` | oai.chatgpt.go | *(base plan)* | Go \$8/мес без триала |
 | `go_1m` | oai.chatgpt.go | 1-month-free-trial | Go 1 месяц бесплатно *(кандидат)* |
 | `go_3m` | oai.chatgpt.go | 16ei8n9du5wh6 | Go 3 месяца бесплатно *(кандидат)* |
 | `go_12m` | oai.chatgpt.go | 1r5t7n9qz0y1u | Go 12 месяцев бесплатно *(кандидат)* |
@@ -93,32 +96,37 @@ rpc.exports.buy("plus_1m")
 
 ---
 
-## Зонд (probe-chatgpt.js)
+## Зонд и перехват офферов (`probe-chatgpt.js`)
 
-Только слушает — ничего не покупает. Используется для:
-- проверки какие офферы доступны для текущего аккаунта
-- поиска новых SKU (пассивный перехват запросов самого приложения)
-- диагностики перед покупкой
+Только слушает и опрашивает `BillingClient` — ничего не покупает. Используется для:
+- проверки, какие SKU и офферы доступны для текущего аккаунта и региона;
+- пассивного перехвата `ITEM_ID_LIST`, `DETAILS_LIST` и `SKU_OFFER_ID_TOKEN_LIST` в `Bundle` (ловит реальные запросы и ответы самого ChatGPT);
+- диагностики перед покупкой.
 
-```bash
-# Прицепиться к запущенному ChatGPT
-frida -U -n ChatGPT -l probe-chatgpt.js --no-pause
+```powershell
+# Важно: для перехвата DETAILS_LIST при старте лучше запускать через -f
+adb -s 127.0.0.1:15555 shell am force-stop com.openai.chatgpt
+frida -U -f com.openai.chatgpt -l probe-chatgpt.js
 
-# Принудительный повторный опрос без перезапуска:
+# Либо прицепиться к уже открытому (поймает нажатие Upgrade):
+frida -U -N com.openai.chatgpt -l probe-chatgpt.js
+
+# Принудительный повторный опрос кандидатов в консоли Frida:
 rpc.exports.probe()
 
 # Добавить кандидата на лету:
-rpc.exports.addCandidate("chatgpt_team_monthly")
+rpc.exports.addCandidate("oai.chatgpt.team")
 ```
 
 Пример вывода:
 ```
-[gpt-probe] script_start  candidates=5
-[gpt-probe] pairip  status=bypassed  pages=12
+[gpt-probe] script_start  candidates=7
+[gpt-probe] pairip  status=not_found
+[gpt-probe] dex  path=/data/local/tmp/module_521.apk
 [gpt-probe] setup  code=0
-[gpt-probe] product  id=chatgpt_plus_monthly  title=ChatGPT Plus (ChatGPT)
-[gpt-probe] offer  product=chatgpt_plus_monthly  offerId=plus-1-month-free-trial  basePlan=monthly  priceMicros=0  period=P1M  hasToken=true
-[gpt-probe] offer  product=chatgpt_plus_monthly  offerId=2wqkodfx51z2x  basePlan=monthly  priceMicros=0  period=P6M  hasToken=false
+[gpt-probe] details_offer  product=oai.chatgpt.plus  offerId=plus-1-month-free-trial  basePlan=oai-chatgpt-plus-1m-1999  token=...
+[gpt-probe] offer  product=oai.chatgpt.plus  offerId=plus-1-month-free-trial  basePlan=oai-chatgpt-plus-1m-1999  priceMicros=0  period=P1M  hasToken=true
+[gpt-probe] offer  product=oai.chatgpt.go  basePlan=oai-chatgpt-go-1m-1000  priceMicros=8000000  period=P1M  hasToken=true
 [gpt-probe] done
 ```
 
@@ -130,17 +138,17 @@ rpc.exports.addCandidate("chatgpt_team_monthly")
 
 ```
 1. bypassPairip()
-   └─ Находит libpairipcore.so (Appdome anti-tamper SDK)
+   └─ Находит libpairipcore.so (Appdome anti-tamper SDK, если загружен)
    └─ Заполняет все RX-секции байтом 0xC3 (RET)
-   └─ Любая anti-tamper проверка немедленно возвращает управление
 
 2. loadBilling()
-   └─ ChatGPT включает BillingClient в свой APK — внешний DEX не нужен
-   └─ Java.enumerateClassLoaders() находит нужный загрузчик
+   └─ Ищет BillingClient в загрузчиках приложения
+   └─ Если классы обфусцированы R8/ProGuard — загружает /data/local/tmp/module_521.apk
+      через DexClassLoader с родителем getClassLoader().getParent()
 
 3. queryProductDetailsAsync(sku)
    └─ Запрашивает у Google Play актуальный offerToken для заданного offerId
-   └─ offerToken действителен ~15 мин, привязан к аккаунту
+   └─ offerToken действителен ~15 мин, привязан к аккаунту и стране
 
 4. launchBillingFlow(offerToken)
    └─ Открывает нативный экран оформления Google Play
