@@ -1,0 +1,184 @@
+# ChatGPT — Frida Scripts
+
+Скрипты для зондирования и активации подписок ChatGPT Android через Google Play Billing. Аналог основных скриптов репозитория, но для `com.openai.chatgpt`.
+
+> [!WARNING]
+> Скрипты предназначены только для исследования безопасности (security research) на **собственном** устройстве или эмуляторе. Любое коммерческое использование нарушает ToS OpenAI и Google Play. offerToken привязан к аккаунту и истекает примерно через 15 минут.
+
+---
+
+## Файлы
+
+| Файл | Описание |
+|---|---|
+| `chatgpt.js` | Основной Frida-хук: bypass libpairipcore + queryProductDetailsAsync + launchBillingFlow |
+| `probe-chatgpt.js` | Зонд: только слушает, ничего не покупает. Показывает живые offerId/offerToken |
+| `chatgpt_main.py` | Python-лаунчер с интерактивным меню (аналог `main.py`) |
+
+---
+
+## Требования
+
+- **Эмулятор**: Android x86\_64, API 30+, с root (например, AVD + Magisk или LDPlayer)
+- **ChatGPT APK**: установлен (`adb install com.openai.chatgpt_*.apk`)
+- **Google аккаунт**: вошедший в Play Store на эмуляторе
+- **Eligibility**: аккаунт ещё не использовал данный триал
+- **ПК**: Python 3.9+, пакет `frida-tools`
+
+```bash
+pip install frida-tools
+```
+
+---
+
+## Быстрый старт
+
+### 1. Запуск через Python-лаунчер (рекомендуется)
+
+```bash
+# Интерактивное меню
+python chatgpt_main.py
+
+# Или сразу конкретный тариф
+python chatgpt_main.py --plan plus_1m
+
+# Явный serial эмулятора
+python chatgpt_main.py --plan plus_1m --serial emulator-5554
+```
+
+Лаунчер сам:
+- находит ADB и устройство
+- проверяет root и аккаунт Google
+- скачивает/обновляет frida-server на устройство
+- запускает ChatGPT и загружает `chatgpt.js`
+- открывает экран оформления подписки
+
+**Последний шаг — подтверждение оплаты — за пользователем.**
+
+### 2. Прямой запуск через Frida CLI
+
+```bash
+# Запустить ChatGPT и прицепиться
+frida -U -f com.openai.chatgpt -l chatgpt.js --no-pause
+
+# Или к уже запущенному
+frida -U -n ChatGPT -l chatgpt.js
+
+# Затем в консоли Frida:
+rpc.exports.buy("plus_1m")
+```
+
+---
+
+## Тарифы
+
+| ID | SKU | offerId | Описание |
+|---|---|---|---|
+| `plus_base` | chatgpt\_plus\_monthly | *(base plan)* | Plus \$19.99/мес без триала |
+| `plus_1m` | chatgpt\_plus\_monthly | plus-1-month-free-trial | **Plus 1 месяц бесплатно** |
+| `plus_6m` | chatgpt\_plus\_monthly | 2wqkodfx51z2x | Plus 6 месяцев бесплатно |
+| `plus_12m` | chatgpt\_plus\_monthly | 2ispxs5mtgz35 | Plus 12 месяцев бесплатно |
+| `plus_3day` | chatgpt\_plus\_monthly | 3-day-free-trial | Plus 3 дня бесплатно |
+| `plus_10usd` | chatgpt\_plus\_monthly | 1-month-10-dollars | Plus первый месяц \$10 |
+| `plus_annual` | chatgpt\_plus\_annual | *(base plan)* | Plus годовой \$200/год |
+| `go_base` | chatgpt\_go\_monthly | *(base plan)* | Go \$8/мес без триала |
+| `go_1m` | chatgpt\_go\_monthly | 1-month-free-trial | Go 1 месяц бесплатно |
+| `go_3m` | chatgpt\_go\_monthly | 16ei8n9du5wh6 | Go 3 месяца бесплатно |
+| `go_12m` | chatgpt\_go\_monthly | 1r5t7n9qz0y1u | Go 12 месяцев бесплатно |
+
+> [!IMPORTANT]
+> offerId — статичный идентификатор слота. **offerToken** динамический: скрипт получает его в реальном времени через `queryProductDetailsAsync`. Если Play не вернул токен для данного offerId — значит аккаунт не eligible для этого оффера.
+
+---
+
+## Зонд (probe-chatgpt.js)
+
+Только слушает — ничего не покупает. Используется для:
+- проверки какие офферы доступны для текущего аккаунта
+- поиска новых SKU (пассивный перехват запросов самого приложения)
+- диагностики перед покупкой
+
+```bash
+# Прицепиться к запущенному ChatGPT
+frida -U -n ChatGPT -l probe-chatgpt.js --no-pause
+
+# Принудительный повторный опрос без перезапуска:
+rpc.exports.probe()
+
+# Добавить кандидата на лету:
+rpc.exports.addCandidate("chatgpt_team_monthly")
+```
+
+Пример вывода:
+```
+[gpt-probe] script_start  candidates=5
+[gpt-probe] pairip  status=bypassed  pages=12
+[gpt-probe] setup  code=0
+[gpt-probe] product  id=chatgpt_plus_monthly  title=ChatGPT Plus (ChatGPT)
+[gpt-probe] offer  product=chatgpt_plus_monthly  offerId=plus-1-month-free-trial  basePlan=monthly  priceMicros=0  period=P1M  hasToken=true
+[gpt-probe] offer  product=chatgpt_plus_monthly  offerId=2wqkodfx51z2x  basePlan=monthly  priceMicros=0  period=P6M  hasToken=false
+[gpt-probe] done
+```
+
+`hasToken=false` означает, что аккаунт не eligible (триал уже использован или оффер недоступен).
+
+---
+
+## Как это работает
+
+```
+1. bypassPairip()
+   └─ Находит libpairipcore.so (Appdome anti-tamper SDK)
+   └─ Заполняет все RX-секции байтом 0xC3 (RET)
+   └─ Любая anti-tamper проверка немедленно возвращает управление
+
+2. loadBilling()
+   └─ ChatGPT включает BillingClient в свой APK — внешний DEX не нужен
+   └─ Java.enumerateClassLoaders() находит нужный загрузчик
+
+3. queryProductDetailsAsync(sku)
+   └─ Запрашивает у Google Play актуальный offerToken для заданного offerId
+   └─ offerToken действителен ~15 мин, привязан к аккаунту
+
+4. launchBillingFlow(offerToken)
+   └─ Открывает нативный экран оформления Google Play
+   └─ Пользователь подтверждает (или отменяет) вручную
+```
+
+---
+
+## Troubleshooting
+
+| Симптом | Причина | Решение |
+|---|---|---|
+| `pairip: not_found` | Нет libpairipcore.so | Нормально для некоторых версий APK — продолжаем |
+| `BillingClient not found` | Старая версия APK | Обновите ChatGPT до актуальной версии |
+| `setup code=3` | Play Services недоступен | Установите Google Play Services на эмулятор |
+| `hasToken=false` | Аккаунт не eligible | Аккаунт уже использовал триал, нужен другой аккаунт |
+| `pd code=5` (DEVELOPER_ERROR) | Неверный SKU | SKU мог смениться, запустите probe для поиска новых |
+| `pd code=7` (ITEM_ALREADY_OWNED) | Подписка уже активна | Используйте `plus_base` без оффера |
+| `launchBillingFlow` не открывается | Activity не найдена | Дождитесь полной загрузки ChatGPT перед запуском скрипта |
+| `frida-server` не запускается | Root недоступен | Нужен эмулятор с Magisk или `adb root` |
+
+---
+
+## Переменные среды
+
+```bash
+ANDROID_SERIAL=emulator-5554   # выбрать конкретное устройство
+```
+
+---
+
+## RPC-интерфейс chatgpt.js
+
+```javascript
+// Список доступных планов
+rpc.exports.plans()   // → [{id, sku, offer, note}, ...]
+
+// Статус скрипта
+rpc.exports.status()  // → {booted, target, dexLoader}
+
+// Запуск покупки
+rpc.exports.buy("plus_1m")
+```
