@@ -87,7 +87,7 @@ function loadBilling() {
   for (var i = 0; i < DEX_PATHS.length; i++) {
     try {
       if (!File.$new(DEX_PATHS[i]).exists()) continue;
-      dexLoader = DexClassLoader.$new(DEX_PATHS[i], cache, null, ctxRef.getClassLoader());
+      dexLoader = DexClassLoader.$new(DEX_PATHS[i], cache, null, ctxRef.getClassLoader().getParent());
       L(dexLoader);
       Java.use("com.android.billingclient.api.BillingClient");
       log("dex", { path: DEX_PATHS[i] });
@@ -145,6 +145,46 @@ function hookAppQueries() {
         }
       } catch (e) {}
       return this.putString(k, v);
+    };
+    Bundle.putStringArrayList.overload("java.lang.String", "java.util.ArrayList").implementation = function (k, v) {
+      try {
+        var key = String(k);
+        if (key === "ITEM_ID_LIST" || key === "SKU_OFFER_ID_TOKEN_LIST" || key === "productId" || key === "skuId") {
+          log("app_bundle_list", { key: key, val: clip(v ? v.toString() : "null") });
+        }
+      } catch (e) {}
+      return this.putStringArrayList(k, v);
+    };
+    Bundle.getStringArrayList.overload("java.lang.String").implementation = function (k) {
+      var res = this.getStringArrayList(k);
+      try {
+        if (String(k) === "DETAILS_LIST" && res) {
+          for (var i = 0; i < res.size(); i++) {
+            var raw = String(res.get(i));
+            try {
+              var obj = JSON.parse(raw);
+              var pid = obj.productId || "?";
+              var offs = obj.subscriptionOfferDetails || [];
+              if (offs.length === 0) {
+                log("details_item", { product: pid, offers: 0 });
+              } else {
+                for (var j = 0; j < offs.length; j++) {
+                  var o = offs[j];
+                  log("details_offer", {
+                    product: pid,
+                    offerId: o.offerId || "",
+                    basePlan: o.basePlanId || "",
+                    token: o.offerIdToken || ""
+                  });
+                }
+              }
+            } catch (pe) {
+              log("details_list", { idx: i, json: clip(raw) });
+            }
+          }
+        }
+      } catch (e) {}
+      return res;
     };
   } catch (e) { log("hook_bundle_err", { m: clip(e) }); }
 }
@@ -212,7 +252,6 @@ function queryCandidates() {
 
 function boot() {
   if (!loadBilling()) return;
-  hookAppQueries();
   var BillingClient = Java.use("com.android.billingclient.api.BillingClient");
   var PUL = Java.use("com.android.billingclient.api.PurchasesUpdatedListener");
   var Lst = Java.registerClass({
@@ -255,12 +294,33 @@ rpc.exports = {
   }
 };
 
+function waitForAppAndBoot(attempt) {
+  var tries = attempt || 0;
+  Java.perform(function () {
+    L(null);
+    var app = null;
+    try {
+      app = Java.use("android.app.ActivityThread").currentApplication();
+    } catch (e) {}
+    if (app) {
+      boot();
+      return;
+    }
+    if (tries >= 30) {
+      log("boot_err", { m: "currentApplication() timeout" });
+      return;
+    }
+    setTimeout(function () { waitForAppAndBoot(tries + 1); }, 500);
+  });
+}
+
 var scriptStarted = false;
 setImmediate(function () {
   Java.perform(function () {
     if (scriptStarted) return;
     scriptStarted = true;
     log("script_start", { candidates: CANDIDATES.length });
-    boot();
+    hookAppQueries();
+    waitForAppAndBoot(0);
   });
 });
