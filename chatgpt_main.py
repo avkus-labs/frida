@@ -58,11 +58,14 @@ ABI_ASSET = {
 # Группы тарифов (соответствуют var PLANS в chatgpt.js)
 GROUPS = [
     ("Plus", [
-        "plus_1m", "plus_6m", "plus_12m",
-        "plus_3day", "plus_10usd", "plus_annual",
+        "plus_1m", "plus_10usd", "plus_base",
+        "plus_6m", "plus_12m", "plus_3day",
     ]),
     ("Go", [
-        "go_1m", "go_3m", "go_12m",
+        "go_base", "go_1m", "go_3m", "go_12m",
+    ]),
+    ("Pro", [
+        "prolite_base", "pro_base", "promax_base",
     ]),
 ]
 

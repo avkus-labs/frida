@@ -74,17 +74,19 @@ rpc.exports.buy("plus_1m")
 
 | ID | SKU | offerId | Описание |
 |---|---|---|---|
-| `plus_base` | chatgpt\_plus\_monthly | *(base plan)* | Plus \$19.99/мес без триала |
-| `plus_1m` | chatgpt\_plus\_monthly | plus-1-month-free-trial | **Plus 1 месяц бесплатно** |
-| `plus_6m` | chatgpt\_plus\_monthly | 2wqkodfx51z2x | Plus 6 месяцев бесплатно |
-| `plus_12m` | chatgpt\_plus\_monthly | 2ispxs5mtgz35 | Plus 12 месяцев бесплатно |
-| `plus_3day` | chatgpt\_plus\_monthly | 3-day-free-trial | Plus 3 дня бесплатно |
-| `plus_10usd` | chatgpt\_plus\_monthly | 1-month-10-dollars | Plus первый месяц \$10 |
-| `plus_annual` | chatgpt\_plus\_annual | *(base plan)* | Plus годовой \$200/год |
-| `go_base` | chatgpt\_go\_monthly | *(base plan)* | Go \$8/мес без триала |
-| `go_1m` | chatgpt\_go\_monthly | 1-month-free-trial | Go 1 месяц бесплатно |
-| `go_3m` | chatgpt\_go\_monthly | 16ei8n9du5wh6 | Go 3 месяца бесплатно |
-| `go_12m` | chatgpt\_go\_monthly | 1r5t7n9qz0y1u | Go 12 месяцев бесплатно |
+| `plus_base` | oai.chatgpt.plus | *(base plan)* | Plus \$19.99/мес без триала |
+| `plus_1m` | oai.chatgpt.plus | plus-1-month-free-trial | **Plus 1 месяц бесплатно** |
+| `plus_10usd` | oai.chatgpt.plus | 1-month-10-dollars | Plus первый месяц \$10 |
+| `plus_6m` | oai.chatgpt.plus | 2wqkodfx51z2x | Plus 6 месяцев бесплатно *(кандидат)* |
+| `plus_12m` | oai.chatgpt.plus | 2ispxs5mtgz35 | Plus 12 месяцев бесплатно *(кандидат)* |
+| `plus_3day` | oai.chatgpt.plus | 3-day-free-trial | Plus 3 дня бесплатно *(кандидат)* |
+| `go_base` | oai.chatgpt.go | *(base plan)* | Go \$10/мес без триала |
+| `go_1m` | oai.chatgpt.go | 1-month-free-trial | Go 1 месяц бесплатно *(кандидат)* |
+| `go_3m` | oai.chatgpt.go | 16ei8n9du5wh6 | Go 3 месяца бесплатно *(кандидат)* |
+| `go_12m` | oai.chatgpt.go | 1r5t7n9qz0y1u | Go 12 месяцев бесплатно *(кандидат)* |
+| `prolite_base` | oai.chatgpt.prolite | *(base plan)* | Pro Lite \$100/мес |
+| `pro_base` | oai.chatgpt.pro | *(base plan)* | Pro \$200/мес |
+| `promax_base` | oai.chatgpt.promax | *(base plan)* | Pro Max \$500/мес |
 
 > [!IMPORTANT]
 > offerId — статичный идентификатор слота. **offerToken** динамический: скрипт получает его в реальном времени через `queryProductDetailsAsync`. Если Play не вернул токен для данного offerId — значит аккаунт не eligible для этого оффера.

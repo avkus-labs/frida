@@ -29,11 +29,13 @@
 
 // Все известные ChatGPT SKU. Play вернёт только живые для данного аккаунта.
 var CANDIDATES = [
+  "oai.chatgpt.plus",
+  "oai.chatgpt.go",
+  "oai.chatgpt.prolite",
+  "oai.chatgpt.pro",
+  "oai.chatgpt.promax",
   "chatgpt_plus_monthly",
-  "chatgpt_plus_annual",
-  "chatgpt_go_monthly",
-  "chatgpt_team_monthly",
-  "chatgpt_team_annual"
+  "chatgpt_go_monthly"
 ];
 
 // Для пассивного перехвата запросов из самого приложения:

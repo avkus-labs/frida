@@ -20,19 +20,22 @@
 // offerToken). offerId — статичный идентификатор слота.
 
 var PLANS = {
-  // ---- ChatGPT Plus $19.99/мес ----------------------------
-  plus_base:    { sku: "chatgpt_plus_monthly",        offer: "",                      note: "Plus $19.99/мес (без триала)" },
-  plus_1m:      { sku: "chatgpt_plus_monthly",        offer: "plus-1-month-free-trial", note: "Plus 1 месяц бесплатно → $19.99/мес" },
-  plus_6m:      { sku: "chatgpt_plus_monthly",        offer: "2wqkodfx51z2x",          note: "Plus 6 месяцев бесплатно → $19.99/мес" },
-  plus_12m:     { sku: "chatgpt_plus_monthly",        offer: "2ispxs5mtgz35",          note: "Plus 12 месяцев бесплатно → $19.99/мес" },
-  plus_3day:    { sku: "chatgpt_plus_monthly",        offer: "3-day-free-trial",        note: "Plus 3 дня бесплатно → $19.99/мес" },
-  plus_10usd:   { sku: "chatgpt_plus_monthly",        offer: "1-month-10-dollars",      note: "Plus первый месяц $10 → $19.99/мес" },
-  plus_annual:  { sku: "chatgpt_plus_annual",         offer: "",                        note: "Plus годовой $200/год" },
-  // ---- ChatGPT Go $8/мес ----------------------------------
-  go_base:      { sku: "chatgpt_go_monthly",          offer: "",                        note: "Go $8/мес (без триала)" },
-  go_1m:        { sku: "chatgpt_go_monthly",          offer: "1-month-free-trial",      note: "Go 1 месяц бесплатно → $8/мес" },
-  go_3m:        { sku: "chatgpt_go_monthly",          offer: "16ei8n9du5wh6",           note: "Go 3 месяца бесплатно → $8/мес" },
-  go_12m:       { sku: "chatgpt_go_monthly",          offer: "1r5t7n9qz0y1u",           note: "Go 12 месяцев бесплатно → $8/мес" },
+  // ---- ChatGPT Plus ($19.99/мес) --------------------------
+  plus_base:    { sku: "oai.chatgpt.plus",    offer: "",                          note: "Plus $19.99/мес (без триала)" },
+  plus_1m:      { sku: "oai.chatgpt.plus",    offer: "plus-1-month-free-trial",   note: "Plus 1 месяц бесплатно → $19.99/мес" },
+  plus_6m:      { sku: "oai.chatgpt.plus",    offer: "2wqkodfx51z2x",             note: "Plus 6 месяцев бесплатно [кандидат]" },
+  plus_12m:     { sku: "oai.chatgpt.plus",    offer: "2ispxs5mtgz35",             note: "Plus 12 месяцев бесплатно [кандидат]" },
+  plus_3day:    { sku: "oai.chatgpt.plus",    offer: "3-day-free-trial",          note: "Plus 3 дня бесплатно [кандидат]" },
+  plus_10usd:   { sku: "oai.chatgpt.plus",    offer: "1-month-10-dollars",        note: "Plus первый месяц $10 → $19.99/мес" },
+  // ---- ChatGPT Go ($10/мес) -------------------------------
+  go_base:      { sku: "oai.chatgpt.go",      offer: "",                          note: "Go $10/мес (без триала)" },
+  go_1m:        { sku: "oai.chatgpt.go",      offer: "1-month-free-trial",        note: "Go 1 месяц бесплатно [кандидат]" },
+  go_3m:        { sku: "oai.chatgpt.go",      offer: "16ei8n9du5wh6",             note: "Go 3 месяца бесплатно [кандидат]" },
+  go_12m:       { sku: "oai.chatgpt.go",      offer: "1r5t7n9qz0y1u",             note: "Go 12 месяцев бесплатно [кандидат]" },
+  // ---- ChatGPT Pro / Pro Lite / Pro Max -------------------
+  prolite_base: { sku: "oai.chatgpt.prolite", offer: "",                          note: "Pro Lite $100/мес" },
+  pro_base:     { sku: "oai.chatgpt.pro",     offer: "",                          note: "Pro $200/мес" },
+  promax_base:  { sku: "oai.chatgpt.promax",  offer: "",                          note: "Pro Max $500/мес" }
 };
 
 var TARGET = "";
